@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Contact Book</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .container {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      padding: 36px;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      color: #1a1a2e;
+      margin-bottom: 28px;
+      text-align: center;
+    }
+
+    h2 {
+      font-size: 1.05rem;
+      color: #444;
+      margin-bottom: 14px;
+      border-bottom: 2px solid #e8e8e8;
+      padding-bottom: 6px;
+    }
+
+    .section { margin-bottom: 32px; }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 5px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      transition: border-color 0.2s;
+      margin-bottom: 12px;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #4f6ef7;
+    }
+
+    button {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-add  { background: #4f6ef7; color: #fff; }
+    .btn-add:hover  { background: #3b58e0; }
+    .btn-search { background: #22c55e; color: #fff; }
+    .btn-search:hover { background: #16a34a; }
+
+    .message {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .message.success { background: #dcfce7; color: #166534; }
+    .message.error   { background: #fee2e2; color: #991b1b; }
+
+    .results { margin-top: 14px; }
+
+    .result-card {
+      background: #f8faff;
+      border: 1px solid #e0e7ff;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 8px;
+    }
+
+    .result-card .r-name    { font-weight: 700; color: #1a1a2e; }
+    .result-card .r-address { font-size: 0.88rem; color: #555; margin-top: 3px; }
+
+    .no-result {
+      text-align: center;
+      color: #888;
+      font-size: 0.9rem;
+      padding: 12px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Contact Book</h1>
+
+    <!-- Add Contact -->
+    <div class="section">
+      <h2>Add Contact</h2>
+      <label for="add-name">Name</label>
+      <input type="text" id="add-name" placeholder="e.g. John Doe" />
+      <label for="add-address">Address</label>
+      <input type="text" id="add-address" placeholder="e.g. 123 Main St, City" />
+      <button class="btn-add" onclick="addContact()">Add Contact</button>
+      <div class="message" id="add-msg"></div>
+    </div>
+
+    <!-- Search Contact -->
+    <div class="section">
+      <h2>Search by Name</h2>
+      <label for="search-name">Name</label>
+      <input type="text" id="search-name" placeholder="e.g. John" />
+      <button class="btn-search" onclick="searchContact()">Search</button>
+      <div class="results" id="search-results"></div>
+    </div>
+  </div>
+
+  <script>
+    function showMessage(id, text, type) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = `message ${type}`;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 3500);
+    }
+
+    async function addContact() {
+      const name    = document.getElementById("add-name").value.trim();
+      const address = document.getElementById("add-address").value.trim();
+
+      if (!name || !address) {
+        showMessage("add-msg", "Please fill in both name and address.", "error");
+        return;
+      }
+
+      const res  = await fetch("/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, address })
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        showMessage("add-msg", data.message, "success");
+        document.getElementById("add-name").value    = "";
+        document.getElementById("add-address").value = "";
+      } else {
+        showMessage("add-msg", data.error, "error");
+      }
+    }
+
+    async function searchContact() {
+      const name = document.getElementById("search-name").value.trim();
+      const container = document.getElementById("search-results");
+
+      if (!name) {
+        container.innerHTML = '<p class="no-result">Please enter a name to search.</p>';
+        return;
+      }
+
+      const res  = await fetch(`/search?name=${encodeURIComponent(name)}`);
+      const data = await res.json();
+
+      if (!res.ok) {
+        container.innerHTML = `<p class="no-result">${data.error}</p>`;
+        return;
+      }
+
+      if (data.results.length === 0) {
+        container.innerHTML = '<p class="no-result">No contacts found.</p>';
+        return;
+      }
+
+      container.innerHTML = data.results.map(r => `
+        <div class="result-card">
+          <div class="r-name">${escapeHtml(r.name)}</div>
+          <div class="r-address">${escapeHtml(r.address)}</div>
+        </div>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+                .replace(/"/g,"&quot;").replace(/'/g,"&#039;");
+    }
+
+    // Allow Enter key to trigger actions
+    document.getElementById("add-address").addEventListener("keydown", e => {
+      if (e.key === "Enter") addContact();
+    });
+    document.getElementById("search-name").addEventListener("keydown", e => {
+      if (e.key === "Enter") searchContact();
+    });
+  </script>
+</body>
+</html>
